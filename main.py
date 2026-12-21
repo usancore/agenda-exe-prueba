@@ -42,6 +42,10 @@ class FocusRabbitApp(ctk.CTk):
         self.marquee_offset = 0
         self.marquee_job = None
 
+        # Variables para pergamino animado compacto
+        self.barra_enrollada = False
+        self.animating_scroll = False
+
         # Variables para redimensionamiento y movimiento
         self.mouse_x = 0
         self.mouse_y = 0
@@ -65,7 +69,8 @@ class FocusRabbitApp(ctk.CTk):
             widget.destroy()
 
         if self.is_compact:
-            self.geometry(f"480x44+{self.winfo_x()}+{self.winfo_y()}")
+            initial_w = 165 if self.barra_enrollada else 480
+            self.geometry(f"{initial_w}x44+{self.winfo_x()}+{self.winfo_y()}")
             self.attributes("-topmost", True)
             self.build_compact_ui()
         else:
@@ -192,15 +197,15 @@ class FocusRabbitApp(ctk.CTk):
         self.compact_timer_lbl = ctk.CTkLabel(main_frame, text=self.format_time(self.time_left), font=("Segoe UI", 12, "bold"), text_color="#FFFFFF")
         self.compact_timer_lbl.pack(side="right", padx=10, pady=8)
 
-        resize_left = ctk.CTkLabel(main_frame, text="◀▶", font=("Segoe UI", 9, "bold"), text_color="#00F0FF", cursor="size_we")
-        resize_left.pack(side="left", padx=(5, 2))
-        resize_left.bind("<Button-1>", lambda e: self.start_resize(e, "compact"))
-        resize_left.bind("<B1-Motion>", self.do_resize)
-        resize_left.bind("<ButtonRelease-1>", self.end_resize)
+        # Botón ↔ de pergamino animado
+        resize_left = ctk.CTkLabel(main_frame, text="↔", font=("Segoe UI", 11, "bold"), text_color="#00F0FF", cursor="hand2")
+        resize_left.pack(side="left", padx=(8, 2), pady=8)
+        resize_left.bind("<Button-1>", self.toggle_pergamino)
 
         # Canvas para cinta noticiera adaptable
         self.canvas_ticker = tk.Canvas(main_frame, bg="#0B101B", highlightthickness=0, height=30)
-        self.canvas_ticker.pack(side="left", fill="both", expand=True, padx=5, pady=6)
+        if not self.barra_enrollada:
+            self.canvas_ticker.pack(side="left", fill="both", expand=True, padx=5, pady=6)
         self.canvas_ticker.bind("<Button-1>", self.start_move)
         self.canvas_ticker.bind("<B1-Motion>", self.do_move)
 
@@ -212,10 +217,45 @@ class FocusRabbitApp(ctk.CTk):
             self.marquee_text = "Modo Compacto - FocusRabbit - Selecciona una tarea   ***   "
 
         self.marquee_offset = 0.0
-        self.animar_cinta()
+        if not self.barra_enrollada:
+            self.animar_cinta()
+
+    def toggle_pergamino(self, event=None):
+        if self.animating_scroll:
+            return
+        self.barra_enrollada = not self.barra_enrollada
+        if not self.barra_enrollada:
+            if hasattr(self, 'canvas_ticker'):
+                self.canvas_ticker.pack(side="left", fill="both", expand=True, padx=5, pady=6)
+        self.animar_pergamino()
+
+    def animar_pergamino(self):
+        self.animating_scroll = True
+        current_w = self.winfo_width()
+        target_w = 165 if self.barra_enrollada else 480
+        step = 28
+
+        borde_derecho = self.winfo_x() + current_w
+
+        if current_w > target_w:
+            new_w = max(target_w, current_w - step)
+        elif current_w < target_w:
+            new_w = min(target_w, current_w + step)
+        else:
+            self.animating_scroll = False
+            if self.barra_enrollada:
+                if hasattr(self, 'canvas_ticker'):
+                    self.canvas_ticker.pack_forget()
+            else:
+                self.animar_cinta()
+            return
+
+        nuevo_x = borde_derecho - new_w
+        self.geometry(f"{new_w}x44+{nuevo_x}+{self.winfo_y()}")
+        self.after(12, self.animar_pergamino)
 
     def animar_cinta(self):
-        if self.is_compact and hasattr(self, 'canvas_ticker'):
+        if self.is_compact and not self.barra_enrollada and hasattr(self, 'canvas_ticker'):
             self.canvas_ticker.delete("ticker_item")
             w = self.canvas_ticker.winfo_width()
             if w < 10:
@@ -243,7 +283,7 @@ class FocusRabbitApp(ctk.CTk):
             return
         dx = event.x - self.x
         dy = event.y - self.y
-        self.geometry(f"+{self.winfo_x() + dx}+{self.winfo_y() + dy}")
+        self.geometry(f="+{self.winfo_x() + dx}+{self.winfo_y() + dy}")
 
     def start_resize(self, event, mode):
         self.redimensionando = True
@@ -264,10 +304,6 @@ class FocusRabbitApp(ctk.CTk):
             new_w = max(420, min(screen_w - self.winfo_x(), self.start_w + dx))
             new_h = max(520, self.start_h + dy)
             self.geometry(f"{new_w}x{new_h}")
-        elif self.resize_mode == "compact":
-            new_w = max(250, min(self.start_w + (self.resize_start_x - event.x_root), screen_w - self.winfo_x()))
-            new_x = self.winfo_x() + (self.start_w - new_w)
-            self.geometry(f"{new_w}x44+{new_x}+{self.winfo_y()}")
 
     def end_resize(self, event):
         self.redimensionando = False
