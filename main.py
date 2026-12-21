@@ -9,7 +9,7 @@ import customtkinter as ctk
 from PIL import Image, ImageTk
 
 # Configuración inicial de CustomTkinter
-ctk.set_appearance_mode("Dark")
+ictk.set_appearance_mode("Dark")
 ctk.set_default_color_theme("dark-blue")
 
 DATA_FILE = "agenda_datos.json"
@@ -34,7 +34,7 @@ class FocusRabbitApp(ctk.CTk):
         self.time_left = 0
         self.tasks = []
         self.current_task_index = None
-        self.selected_priority = 1  # 1: Rojo, 2: Cian, 3: Ámbar, 4: Gris
+        self.selected_priority = 1
 
         self.load_data()
         self.init_ui()
@@ -53,17 +53,14 @@ class FocusRabbitApp(ctk.CTk):
             self.build_full_ui()
 
     def build_full_ui(self):
-        # Contenedor principal con borde cian
         main_frame = ctk.CTkFrame(self, fg_color="#0B101B", corner_radius=0, border_width=1, border_color="#00F0FF")
         main_frame.pack(fill="both", expand=True)
 
-        # Encabezado para arrastrar la ventana
         header = ctk.CTkFrame(main_frame, fg_color="#101726", height=40, corner_radius=0)
         header.pack(fill="x", side="top")
         header.bind("<Button-1>", self.start_move)
         header.bind("<B1-Motion>", self.do_move)
 
-        # Icono y Título
         icon_path = resource_path("icono.png")
         if os.path.exists(icon_path):
             pil_img = Image.open(icon_path).resize((24, 24))
@@ -78,20 +75,17 @@ class FocusRabbitApp(ctk.CTk):
         title_lbl.bind("<Button-1>", self.start_move)
         title_lbl.bind("<B1-Motion>", self.do_move)
 
-        # Botones de ventana (Minimizar y Cerrar)
         btn_close = ctk.CTkButton(header, text="✕", width=30, height=30, fg_color="transparent", hover_color="#FF3B30", command=self.destroy)
         btn_close.pack(side="right", padx=5, pady=5)
 
         btn_min = ctk.CTkButton(header, text="🗕", width=30, height=30, fg_color="transparent", hover_color="#202A40", command=self.toggle_compact)
         btn_min.pack(side="right", padx=2, pady=5)
 
-        # Franja minimalista superior / Ticker activo
         self.ticker_frame = ctk.CTkFrame(main_frame, fg_color="#151D30", height=35, corner_radius=6)
         self.ticker_frame.pack(fill="x", padx=15, pady=10)
         self.ticker_label = ctk.CTkLabel(self.ticker_frame, text="No hay tarea activa seleccionada.", font=("Segoe UI", 11), text_color="#00E5FF")
         self.ticker_label.pack(side="left", padx=15, pady=5)
 
-        # Sección del Temporizador
         timer_frame = ctk.CTkFrame(main_frame, fg_color="#101726", corner_radius=10, border_width=1, border_color="#202A40")
         timer_frame.pack(fill="x", padx=15, pady=5)
 
@@ -105,7 +99,6 @@ class FocusRabbitApp(ctk.CTk):
         ctk.CTkButton(btn_container, text="Pausar", fg_color="#FF9500", text_color="#0B101B", font=("Segoe UI", 11, "bold"), width=90, command=self.pause_timer).pack(side="left", padx=5)
         ctk.CTkButton(btn_container, text="Reiniciar", fg_color="#8E8E93", text_color="#0B101B", font=("Segoe UI", 11, "bold"), width=90, command=self.reset_timer).pack(side="left", padx=5)
 
-        # Formulario de Tareas
         form_frame = ctk.CTkFrame(main_frame, fg_color="#101726", corner_radius=10, border_width=1, border_color="#202A40")
         form_frame.pack(fill="x", padx=15, pady=10)
 
@@ -124,7 +117,6 @@ class FocusRabbitApp(ctk.CTk):
         self.entry_desc = ctk.CTkEntry(row2, placeholder_text="Notas o descripción opcional...", font=("Segoe UI", 12), width=320)
         self.entry_desc.pack(side="left", padx=2)
 
-        # Selector Eisenhower Minimalista (4 LEDS)
         eisen_frame = ctk.CTkFrame(row2, fg_color="transparent")
         eisen_frame.pack(side="right", padx=5)
         
@@ -147,13 +139,11 @@ class FocusRabbitApp(ctk.CTk):
 
         ctk.CTkButton(form_frame, text="+ Agregar Tarea", fg_color="#00F0FF", text_color="#0B101B", font=("Segoe UI", 11, "bold"), command=self.add_task).pack(pady=8)
 
-        # Lista de Tareas
         self.tasks_container = ctk.CTkScrollableFrame(main_frame, fg_color="#101726", corner_radius=10, height=140)
         self.tasks_container.pack(fill="both", expand=True, padx=15, pady=5)
 
         self.refresh_tasks_ui()
 
-        # Pie de página
         footer = ctk.CTkLabel(main_frame, text="Creado por Teite Studio Interactive", font=("Segoe UI", 10), text_color="#8E8E93")
         footer.pack(side="bottom", pady=5)
 
@@ -210,7 +200,7 @@ class FocusRabbitApp(ctk.CTk):
 
         total_secs = (h * 3600) + (m * 60)
         if total_secs == 0:
-            total_secs = 1500  # Default 25 min Pomodoro
+            total_secs = 1500
 
         task = {
             "title": title,
