@@ -9,7 +9,7 @@ import customtkinter as ctk
 from PIL import Image, ImageTk
 
 # Configuración inicial de CustomTkinter
-ictk.set_appearance_mode("Dark")
+ctk.set_appearance_mode("Dark")
 ctk.set_default_color_theme("dark-blue")
 
 DATA_FILE = "agenda_datos.json"
