@@ -41,7 +41,6 @@ jobs:
 
       - name: Build Executable with PyInstaller
         run: |
-          python -c "import customtkinter; import os; ctk_path = os.path.dirname(customtkinter.__file__); print('CTK PATH:', ctk_path)"
           pyinstaller --noconfirm --onedir --windowed --icon="icono.ico" --add-data "icono.png;." --collect-all customtkinter main.py
 
       - name: Install Inno Setup via Chocolatey
@@ -53,8 +52,8 @@ jobs:
           if (-not (Test-Path "Output")) { New-Item -ItemType Directory -Path "Output" }
           $iscc = ""
           foreach ($path in @(
-              "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
-              "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
+              "${{ env.ProgramFiles(x86) }}\Inno Setup 6\ISCC.exe",
+              "${{ env.ProgramFiles }}\Inno Setup 6\ISCC.exe",
               "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
               "C:\Program Files\Inno Setup 6\ISCC.exe"
           )) {
