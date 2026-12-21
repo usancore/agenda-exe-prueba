@@ -8,7 +8,6 @@ from datetime import datetime
 import customtkinter as ctk
 from PIL import Image, ImageTk
 
-# Configuración inicial de CustomTkinter
 ctk.set_appearance_mode("Dark")
 ctk.set_default_color_theme("dark-blue")
 
@@ -123,7 +122,6 @@ class FocusRabbitApp(ctk.CTk):
         leds_container = ctk.CTkFrame(form_frame, fg_color="transparent")
         leds_container.pack(pady=2)
 
-        self.led_buttons = []
         colors = [("#FF3B30", "Hacer ya (Urgente e Importante)"), 
                   ("#00E5FF", "Planificar (Importante, no urgente)"), 
                   ("#FF9500", "Delegar / Acortar (Urgente, no importante)"), 
