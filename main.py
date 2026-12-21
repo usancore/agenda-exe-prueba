@@ -45,8 +45,12 @@ class FocusRabbitApp(ctk.CTk):
         # Variables para redimensionamiento y movimiento
         self.mouse_x = 0
         self.mouse_y = 0
-        self.resizing = False
+        self.redimensionando = False
         self.resize_mode = None
+        self.resize_start_x = 0
+        self.resize_start_y = 0
+        self.start_w = 600
+        self.start_h = 650
 
         self.load_data()
         self.init_ui()
@@ -61,11 +65,11 @@ class FocusRabbitApp(ctk.CTk):
             widget.destroy()
 
         if self.is_compact:
-            self.geometry("480x44")
+            self.geometry(f"480x44+{self.winfo_x()}+{self.winfo_y()}")
             self.attributes("-topmost", True)
             self.build_compact_ui()
         else:
-            self.geometry("600x650")
+            self.geometry(f"600x650+{self.winfo_x()}+{self.winfo_y()}")
             self.attributes("-topmost", False)
             self.build_full_ui()
 
@@ -167,11 +171,11 @@ class FocusRabbitApp(ctk.CTk):
         footer = ctk.CTkLabel(footer_frame, text="Creado por Teite Studio Interactive", font=("Segoe UI", 10), text_color="#8E8E93")
         footer.pack(side="left")
 
-        # Agarradera de redimensionamiento (esquina inferior derecha)
         resize_grip = ctk.CTkLabel(footer_frame, text="↘", font=("Segoe UI", 12, "bold"), text_color="#00F0FF", cursor="size_nw_se")
         resize_grip.pack(side="right")
         resize_grip.bind("<Button-1>", lambda e: self.start_resize(e, "full"))
-        resize_grip.bind("<B1-Motion>", lambda e: self.do_resize(e, "full"))
+        resize_grip.bind("<B1-Motion>", self.do_resize)
+        resize_grip.bind("<ButtonRelease-1>", self.end_resize)
 
     def build_compact_ui(self):
         main_frame = ctk.CTkFrame(self, fg_color="#0B101B", corner_radius=0, border_width=1, border_color="#00F0FF")
@@ -188,16 +192,17 @@ class FocusRabbitApp(ctk.CTk):
         self.compact_timer_lbl = ctk.CTkLabel(main_frame, text=self.format_time(self.time_left), font=("Segoe UI", 12, "bold"), text_color="#FFFFFF")
         self.compact_timer_lbl.pack(side="right", padx=10, pady=8)
 
-        # Agarradera izquierda para redimensionar ancho en modo compacto
         resize_left = ctk.CTkLabel(main_frame, text="◀▶", font=("Segoe UI", 9, "bold"), text_color="#00F0FF", cursor="size_we")
         resize_left.pack(side="left", padx=(5, 2))
         resize_left.bind("<Button-1>", lambda e: self.start_resize(e, "compact"))
-        resize_left.bind("<B1-Motion>", lambda e: self.do_resize(e, "compact"))
+        resize_left.bind("<B1-Motion>", self.do_resize)
+        resize_left.bind("<ButtonRelease-1>", self.end_resize)
 
-        self.compact_ticker = ctk.CTkLabel(main_frame, text="", font=("Segoe UI", 11, "bold"), text_color="#00E5FF", anchor="w")
-        self.compact_ticker.pack(side="left", fill="x", expand=True, padx=5, pady=8)
-        self.compact_ticker.bind("<Button-1>", self.start_move)
-        self.compact_ticker.bind("<B1-Motion>", self.do_move)
+        # Canvas para cinta noticiera adaptable
+        self.canvas_ticker = tk.Canvas(main_frame, bg="#0B101B", highlightthickness=0, height=30)
+        self.canvas_ticker.pack(side="left", fill="both", expand=True, padx=5, pady=6)
+        self.canvas_ticker.bind("<Button-1>", self.start_move)
+        self.canvas_ticker.bind("<B1-Motion>", self.do_move)
 
         if self.current_task_index is not None and 0 <= self.current_task_index < len(self.tasks):
             t = self.tasks[self.current_task_index]
@@ -206,33 +211,42 @@ class FocusRabbitApp(ctk.CTk):
         else:
             self.marquee_text = "Modo Compacto - FocusRabbit - Selecciona una tarea   ***   "
 
-        self.marquee_offset = 0
+        self.marquee_offset = 0.0
         self.animar_cinta()
 
     def animar_cinta(self):
-        if self.is_compact:
-            # Cálculo dinámico basado en el ancho actual de la ventana
-            win_width = self.winfo_width()
-            char_width = 8 # aprox píxeles por carácter
-            display_len = max(15, (win_width - 180) // char_width)
+        if self.is_compact and hasattr(self, 'canvas_ticker'):
+            self.canvas_ticker.delete("ticker_item")
+            w = self.canvas_ticker.winfo_width()
+            if w < 10:
+                w = 200
+            full_str = self.marquee_text * 4
+            self.canvas_ticker.create_text(-self.marquee_offset, 15, text=full_str, anchor="w", fill="#00E5FF", font=("Segoe UI", 11, "bold"), tags="ticker_item")
             
-            full_str = self.marquee_text * 5
-            start_idx = self.marquee_offset % len(self.marquee_text)
-            chunk = full_str[start_idx:start_idx + display_len]
-            self.compact_ticker.configure(text=chunk)
-            self.marquee_offset += 1
-            self.marquee_job = self.after(120, self.animar_cinta)
+            bbox = self.canvas_ticker.bbox("ticker_item")
+            if bbox:
+                text_width = bbox[2] - bbox[0]
+                if self.marquee_offset >= (text_width / 4):
+                    self.marquee_offset = 0.0
+
+            self.marquee_offset += 1.5
+            self.marquee_job = self.after(30, self.animar_cinta)
 
     def start_move(self, event):
+        if self.redimensionando:
+            return
         self.x = event.x
         self.y = event.y
 
     def do_move(self, event):
+        if self.redimensionando:
+            return
         dx = event.x - self.x
         dy = event.y - self.y
         self.geometry(f"+{self.winfo_x() + dx}+{self.winfo_y() + dy}")
 
     def start_resize(self, event, mode):
+        self.redimensionando = True
         self.resize_mode = mode
         self.resize_start_x = event.x_root
         self.resize_start_y = event.y_root
@@ -240,20 +254,23 @@ class FocusRabbitApp(ctk.CTk):
         self.start_h = self.winfo_height()
 
     def do_resize(self, event):
-        pass # Manejado abajo por modo
-
-    def do_resize(self, event, mode):
+        if not self.redimensionando:
+            return
         dx = event.x_root - self.resize_start_x
         dy = event.y_root - self.resize_start_y
-        if mode == "full":
-            new_w = max(420, self.start_w + dx)
+        screen_w = self.winfo_screenwidth()
+        
+        if self.resize_mode == "full":
+            new_w = max(420, min(screen_w - self.winfo_x(), self.start_w + dx))
             new_h = max(520, self.start_h + dy)
             self.geometry(f"{new_w}x{new_h}")
-        elif mode == "compact":
-            # Redimensionamiento horizontal desde la izquierda
-            new_w = max(260, self.start_w - dx)
+        elif self.resize_mode == "compact":
+            new_w = max(250, min(self.start_w + (self.resize_start_x - event.x_root), screen_w - self.winfo_x()))
             new_x = self.winfo_x() + (self.start_w - new_w)
             self.geometry(f"{new_w}x44+{new_x}+{self.winfo_y()}")
+
+    def end_resize(self, event):
+        self.redimensionando = False
 
     def toggle_compact(self):
         self.is_compact = not self.is_compact
