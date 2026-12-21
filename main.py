@@ -10,7 +10,7 @@ from PIL import Image, ImageTk
 
 # Configuración inicial de CustomTkinter
 ctk.set_appearance_mode("Dark")
-ctk.set_default_color_theme("dark-blue")
+ictk.set_default_color_theme("dark-blue")
 
 DATA_FILE = "agenda_datos.json"
 
@@ -117,9 +117,6 @@ class FocusRabbitApp(ctk.CTk):
         self.entry_desc = ctk.CTkEntry(row2, placeholder_text="Notas o descripción opcional...", font=("Segoe UI", 12), width=320)
         self.entry_desc.pack(side="left", padx=2)
 
-        eisen_frame = ctk.CTkFrame(row2, fg_color="transparent")
-        eisen_frame.pack(side="right", padx=5)
-        
         self.eisen_desc_lbl = ctk.CTkLabel(form_frame, text="Hacer ya (Urgente e Importante)", font=("Segoe UI", 10), text_color="#FF3B30")
         self.eisen_desc_lbl.pack(pady=2)
 
