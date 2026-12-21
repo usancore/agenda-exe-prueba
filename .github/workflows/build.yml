@@ -50,7 +50,10 @@ jobs:
 
       - name: Compile Installer with Inno Setup
         run: |
-          & "${{ env.ProgramFiles(x86) }}\Inno Setup 6\ISCC.exe" instalador.iss
+          $pf32 = ${env:ProgramFiles(x86)}
+          if (-not $pf32) { $pf32 = "C:\Program Files (x86)" }
+          $iscc = Join-Path $pf32 "Inno Setup 6\ISCC.exe"
+          & $iscc instalador.iss
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
