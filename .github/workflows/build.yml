@@ -25,6 +25,15 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Ensure Icon Exists
+        run: |
+          python -c "import os; from PIL import Image, ImageDraw; 
+          if not os.path.exists('icono.png'):
+              img = Image.new('RGB', (256, 256), color = (0, 240, 255));
+              d = ImageDraw.Draw(img);
+              d.text((100,120), 'FR', fill=(11,16,27));
+              img.save('icono.png')"
+
       - name: Convert PNG to ICO
         run: |
           python -c "from PIL import Image; img = Image.open('icono.png'); img.save('icono.ico', format='ICO', sizes=[(256, 256)])"
