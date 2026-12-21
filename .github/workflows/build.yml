@@ -50,6 +50,7 @@ jobs:
 
       - name: Compile Installer with Inno Setup
         run: |
+          if (-not (Test-Path "Output")) { New-Item -ItemType Directory -Path "Output" }
           $pf32 = ${env:ProgramFiles(x86)}
           if (-not $pf32) { $pf32 = "C:\Program Files (x86)" }
           $iscc = Join-Path $pf32 "Inno Setup 6\ISCC.exe"
