@@ -41,7 +41,7 @@ jobs:
 
       - name: Build Executable with PyInstaller
         run: |
-          pyinstaller --noconfirm --onedir --windowed --icon="icono.ico" --add-data "icono.png;." --collect-all customtkinter main.py
+          pyinstaller --noconfirm --onedir --windowed --name="main" --icon="icono.ico" --add-data "icono.png;." --collect-all customtkinter main.py
 
       - name: Install Inno Setup via Chocolatey
         run: |
