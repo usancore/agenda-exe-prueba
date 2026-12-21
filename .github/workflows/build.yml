@@ -43,10 +43,9 @@ jobs:
         run: |
           pyinstaller --noconfirm --onedir --windowed --icon="icono.ico" --add-data "icono.png;.%" main.py
 
-      - name: Download and Install Inno Setup
+      - name: Install Inno Setup via Chocolatey
         run: |
-          Invoke-WebRequest -Uri "https://jrsoftware.org/download.php/is.exe" -OutFile "issetup.exe"
-          Start-Process -FilePath "issetup.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait
+          choco install innosetup -y
 
       - name: Compile Installer with Inno Setup
         run: |
