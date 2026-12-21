@@ -1,0 +1,325 @@
+import sys
+import os
+import json
+import time
+import winsound
+import tkinter as tk
+from datetime import datetime
+import customtkinter as ctk
+from PIL import Image, ImageTk
+
+# Configuración inicial de CustomTkinter
+ctk.set_appearance_mode("Dark")
+ctk.set_default_color_theme("dark-blue")
+
+DATA_FILE = "agenda_datos.json"
+
+def resource_path(relative_path):
+    try:
+        base_path = sys._MEIPASS
+    except Exception:
+        base_path = os.path.abspath(".")
+    return os.path.join(base_path, relative_path)
+
+class FocusRabbitApp(ctk.CTk):
+    def __init__(self):
+        super().__init__()
+
+        self.overrideredirect(True)
+        self.geometry("600x650+300+150")
+        self.configure(fg_color="#0B101B")
+
+        self.is_compact = False
+        self.running = False
+        self.time_left = 0
+        self.tasks = []
+        self.current_task_index = None
+        self.selected_priority = 1  # 1: Rojo, 2: Cian, 3: Ámbar, 4: Gris
+
+        self.load_data()
+        self.init_ui()
+
+    def init_ui(self):
+        for widget in self.winfo_children():
+            widget.destroy()
+
+        if self.is_compact:
+            self.geometry("460x44")
+            self.attributes("-topmost", True)
+            self.build_compact_ui()
+        else:
+            self.geometry("600x650")
+            self.attributes("-topmost", False)
+            self.build_full_ui()
+
+    def build_full_ui(self):
+        # Contenedor principal con borde cian
+        main_frame = ctk.CTkFrame(self, fg_color="#0B101B", corner_radius=0, border_width=1, border_color="#00F0FF")
+        main_frame.pack(fill="both", expand=True)
+
+        # Encabezado para arrastrar la ventana
+        header = ctk.CTkFrame(main_frame, fg_color="#101726", height=40, corner_radius=0)
+        header.pack(fill="x", side="top")
+        header.bind("<Button-1>", self.start_move)
+        header.bind("<B1-Motion>", self.do_move)
+
+        # Icono y Título
+        icon_path = resource_path("icono.png")
+        if os.path.exists(icon_path):
+            pil_img = Image.open(icon_path).resize((24, 24))
+            self.icon_img = ImageTk.PhotoImage(pil_img)
+            lbl_icon = ctk.CTkLabel(header, image=self.icon_img, text="")
+            lbl_icon.pack(side="left", padx=10)
+            lbl_icon.bind("<Button-1>", self.start_move)
+            lbl_icon.bind("<B1-Motion>", self.do_move)
+
+        title_lbl = ctk.CTkLabel(header, text="FocusRabbit - Teite Studio", font=("Segoe UI", 13, "bold"), text_color="#00F0FF")
+        title_lbl.pack(side="left", padx=5)
+        title_lbl.bind("<Button-1>", self.start_move)
+        title_lbl.bind("<B1-Motion>", self.do_move)
+
+        # Botones de ventana (Minimizar y Cerrar)
+        btn_close = ctk.CTkButton(header, text="✕", width=30, height=30, fg_color="transparent", hover_color="#FF3B30", command=self.destroy)
+        btn_close.pack(side="right", padx=5, pady=5)
+
+        btn_min = ctk.CTkButton(header, text="🗕", width=30, height=30, fg_color="transparent", hover_color="#202A40", command=self.toggle_compact)
+        btn_min.pack(side="right", padx=2, pady=5)
+
+        # Franja minimalista superior / Ticker activo
+        self.ticker_frame = ctk.CTkFrame(main_frame, fg_color="#151D30", height=35, corner_radius=6)
+        self.ticker_frame.pack(fill="x", padx=15, pady=10)
+        self.ticker_label = ctk.CTkLabel(self.ticker_frame, text="No hay tarea activa seleccionada.", font=("Segoe UI", 11), text_color="#00E5FF")
+        self.ticker_label.pack(side="left", padx=15, pady=5)
+
+        # Sección del Temporizador
+        timer_frame = ctk.CTkFrame(main_frame, fg_color="#101726", corner_radius=10, border_width=1, border_color="#202A40")
+        timer_frame.pack(fill="x", padx=15, pady=5)
+
+        self.timer_display = ctk.CTkLabel(timer_frame, text="00:00:00", font=("Segoe UI", 42, "bold"), text_color="#FFFFFF")
+        self.timer_display.pack(pady=10)
+
+        btn_container = ctk.CTkFrame(timer_frame, fg_color="transparent")
+        btn_container.pack(pady=5)
+
+        ctk.CTkButton(btn_container, text="Iniciar", fg_color="#00E5FF", text_color="#0B101B", font=("Segoe UI", 11, "bold"), width=90, command=self.start_timer).pack(side="left", padx=5)
+        ctk.CTkButton(btn_container, text="Pausar", fg_color="#FF9500", text_color="#0B101B", font=("Segoe UI", 11, "bold"), width=90, command=self.pause_timer).pack(side="left", padx=5)
+        ctk.CTkButton(btn_container, text="Reiniciar", fg_color="#8E8E93", text_color="#0B101B", font=("Segoe UI", 11, "bold"), width=90, command=self.reset_timer).pack(side="left", padx=5)
+
+        # Formulario de Tareas
+        form_frame = ctk.CTkFrame(main_frame, fg_color="#101726", corner_radius=10, border_width=1, border_color="#202A40")
+        form_frame.pack(fill="x", padx=15, pady=10)
+
+        row1 = ctk.CTkFrame(form_frame, fg_color="transparent")
+        row1.pack(fill="x", padx=10, pady=5)
+        self.entry_title = ctk.CTkEntry(row1, placeholder_text="Título de la tarea...", font=("Segoe UI", 12), width=320)
+        self.entry_title.pack(side="left", padx=2)
+        
+        self.entry_hours = ctk.CTkEntry(row1, placeholder_text="HH", font=("Segoe UI", 12), width=50)
+        self.entry_hours.pack(side="left", padx=2)
+        self.entry_mins = ctk.CTkEntry(row1, placeholder_text="MM", font=("Segoe UI", 12), width=50)
+        self.entry_mins.pack(side="left", padx=2)
+
+        row2 = ctk.CTkFrame(form_frame, fg_color="transparent")
+        row2.pack(fill="x", padx=10, pady=5)
+        self.entry_desc = ctk.CTkEntry(row2, placeholder_text="Notas o descripción opcional...", font=("Segoe UI", 12), width=320)
+        self.entry_desc.pack(side="left", padx=2)
+
+        # Selector Eisenhower Minimalista (4 LEDS)
+        eisen_frame = ctk.CTkFrame(row2, fg_color="transparent")
+        eisen_frame.pack(side="right", padx=5)
+        
+        self.eisen_desc_lbl = ctk.CTkLabel(form_frame, text="Hacer ya (Urgente e Importante)", font=("Segoe UI", 10), text_color="#FF3B30")
+        self.eisen_desc_lbl.pack(pady=2)
+
+        leds_container = ctk.CTkFrame(form_frame, fg_color="transparent")
+        leds_container.pack(pady=2)
+
+        self.led_buttons = []
+        colors = [("#FF3B30", "Hacer ya (Urgente e Importante)"), 
+                  ("#00E5FF", "Planificar (Importante, no urgente)"), 
+                  ("#FF9500", "Delegar / Acortar (Urgente, no importante)"), 
+                  ("#8E8E93", "Eliminar / Opcional (Ni urgente ni importante)")]
+        
+        for i, (col, desc) in enumerate(colors, start=1):
+            btn_led = ctk.CTkButton(leds_container, text="", width=20, height=20, corner_radius=10, fg_color=col, hover_color=col, command=lambda p=i: self.set_priority(p))
+            btn_led.pack(side="left", padx=4)
+            self.led_buttons.append(btn_led)
+
+        ctk.CTkButton(form_frame, text="+ Agregar Tarea", fg_color="#00F0FF", text_color="#0B101B", font=("Segoe UI", 11, "bold"), command=self.add_task).pack(pady=8)
+
+        # Lista de Tareas
+        self.tasks_container = ctk.CTkScrollableFrame(main_frame, fg_color="#101726", corner_radius=10, height=140)
+        self.tasks_container.pack(fill="both", expand=True, padx=15, pady=5)
+
+        self.refresh_tasks_ui()
+
+        # Pie de página
+        footer = ctk.CTkLabel(main_frame, text="Creado por Teite Studio Interactive", font=("Segoe UI", 10), text_color="#8E8E93")
+        footer.pack(side="bottom", pady=5)
+
+    def build_compact_ui(self):
+        main_frame = ctk.CTkFrame(self, fg_color="#0B101B", corner_radius=0, border_width=1, border_color="#00F0FF")
+        main_frame.pack(fill="both", expand=True)
+        main_frame.bind("<Button-1>", self.start_move)
+        main_frame.bind("<B1-Motion>", self.do_move)
+
+        btn_close = ctk.CTkButton(main_frame, text="✕", width=26, height=26, fg_color="transparent", hover_color="#FF3B30", command=self.destroy)
+        btn_close.pack(side="right", padx=5, pady=8)
+
+        btn_expand = ctk.CTkButton(main_frame, text="🗖", width=26, height=26, fg_color="transparent", hover_color="#202A40", command=self.toggle_compact)
+        btn_expand.pack(side="right", padx=2, pady=8)
+
+        self.compact_ticker = ctk.CTkLabel(main_frame, text="Modo Compacto - FocusRabbit", font=("Segoe UI", 12, "bold"), text_color="#00E5FF")
+        self.compact_ticker.pack(side="left", padx=10, pady=8)
+        self.compact_ticker.bind("<Button-1>", self.start_move)
+        self.compact_ticker.bind("<B1-Motion>", self.do_move)
+
+    def start_move(self, event):
+        self.x = event.x
+        self.y = event.y
+
+    def do_move(self, event):
+        dx = event.x - self.x
+        dy = event.y - self.y
+        self.geometry(f"+{self.winfo_x() + dx}+{self.winfo_y() + dy}")
+
+    def toggle_compact(self):
+        self.is_compact = not self.is_compact
+        self.init_ui()
+
+    def set_priority(self, p):
+        self.selected_priority = p
+        descs = {
+            1: "Hacer ya (Urgente e Importante)",
+            2: "Planificar (Importante, no urgente)",
+            3: "Delegar / Acortar (Urgente, no importante)",
+            4: "Eliminar / Opcional (Ni urgente ni importante)"
+        }
+        self.eisen_desc_lbl.configure(text=descs[p])
+
+    def add_task(self):
+        title = self.entry_title.get().strip()
+        if not title:
+            return
+        desc = self.entry_desc.get().strip()
+        try:
+            h = int(self.entry_hours.get().strip() or 0)
+            m = int(self.entry_mins.get().strip() or 0)
+        except ValueError:
+            h, m = 0, 0
+
+        total_secs = (h * 3600) + (m * 60)
+        if total_secs == 0:
+            total_secs = 1500  # Default 25 min Pomodoro
+
+        task = {
+            "title": title,
+            "desc": desc,
+            "seconds": total_secs,
+            "priority": self.selected_priority,
+            "completed": False
+        }
+
+        self.tasks.append(task)
+        self.tasks.sort(key=lambda x: x["priority"])
+        self.save_data()
+        self.refresh_tasks_ui()
+
+        self.entry_title.delete(0, "end")
+        self.entry_desc.delete(0, "end")
+        self.entry_hours.delete(0, "end")
+        self.entry_mins.delete(0, "end")
+
+    def refresh_tasks_ui(self):
+        for widget in self.tasks_container.winfo_children():
+            widget.destroy()
+
+        for idx, task in enumerate(self.tasks):
+            card = ctk.CTkFrame(self.tasks_container, fg_color="#151D30", corner_radius=8)
+            card.pack(fill="x", pady=4, padx=5)
+
+            colors = {1: "#FF3B30", 2: "#00E5FF", 3: "#FF9500", 4: "#8E8E93"}
+            indicator = ctk.CTkFrame(card, fg_color=colors[task["priority"]], width=8, corner_radius=4)
+            indicator.pack(side="left", fill="y", padx=(0, 8))
+
+            status_txt = "✔ " if task["completed"] else ""
+            lbl = ctk.CTkLabel(card, text=f"{status_txt}{task['title']} ({self.format_time(task['seconds'])})", font=("Segoe UI", 11, "bold"), text_color="#FFFFFF")
+            lbl.pack(side="left", padx=5, pady=6)
+
+            ctk.CTkButton(card, text="▶", width=30, height=24, fg_color="#00F0FF", text_color="#0B101B", command=lambda i=idx: self.select_task(i)).pack(side="right", padx=5)
+            ctk.CTkButton(card, text="🗑", width=30, height=24, fg_color="#FF3B30", text_color="#FFFFFF", command=lambda i=idx: self.delete_task(i)).pack(side="right", padx=2)
+
+    def select_task(self, idx):
+        self.current_task_index = idx
+        task = self.tasks[idx]
+        self.time_left = task["seconds"]
+        self.update_timer_display()
+        self.ticker_label.configure(text=f"Activa: {task['title']} - {self.format_time(self.time_left)}")
+
+    def delete_task(self, idx):
+        del self.tasks[idx]
+        if self.current_task_index == idx:
+            self.current_task_index = None
+            self.time_left = 0
+            self.update_timer_display()
+            self.ticker_label.configure(text="No hay tarea activa seleccionada.")
+        elif self.current_task_index is not None and self.current_task_index > idx:
+            self.current_task_index -= 1
+        self.save_data()
+        self.refresh_tasks_ui()
+
+    def start_timer(self):
+        if not self.running and self.time_left > 0:
+            self.running = True
+            self.countdown()
+
+    def pause_timer(self):
+        self.running = False
+
+    def reset_timer(self):
+        self.running = False
+        if self.current_task_index is not None:
+            self.time_left = self.tasks[self.current_task_index]["seconds"]
+        else:
+            self.time_left = 0
+        self.update_timer_display()
+
+    def countdown(self):
+        if self.running and self.time_left > 0:
+            self.time_left -= 1
+            self.update_timer_display()
+            if self.current_task_index is not None:
+                task = self.tasks[self.current_task_index]
+                self.ticker_label.configure(text=f"Activa: {task['title']} - {self.format_time(self.time_left)}")
+            self.after(1000, self.countdown)
+        elif self.running and self.time_left == 0:
+            self.running = False
+            winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
+            if self.current_task_index is not None:
+                self.tasks[self.current_task_index]["completed"] = True
+                self.save_data()
+                self.refresh_tasks_ui()
+
+    def update_timer_display(self):
+        self.timer_display.configure(text=self.format_time(self.time_left))
+
+    def format_time(self, total_seconds):
+        m, s = divmod(total_seconds, 60)
+        h, m = divmod(m, 60)
+        return f"{h:02d}:{m:02d}:{s:02d}"
+
+    def load_data(self):
+        if os.path.exists(DATA_FILE):
+            try:
+                with open(DATA_FILE, "r", encoding="utf-8") as f:
+                    self.tasks = json.load(f)
+            except Exception:
+                self.tasks = []
+
+    def save_data(self):
+        with open(DATA_FILE, "w", encoding="utf-8") as f:
+            json.dump(self.tasks, f, ensure_ascii=False, indent=4)
+
+if __name__ == "__main__":
+    app = FocusRabbitApp()
+    app.mainloop()
