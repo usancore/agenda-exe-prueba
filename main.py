@@ -34,6 +34,7 @@ class FocusRabbitApp(ctk.CTk):
         self.tasks = []
         self.current_task_index = None
         self.selected_priority = 1
+        self.led_buttons = []
 
         self.load_data()
         self.init_ui()
