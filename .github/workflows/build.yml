@@ -51,20 +51,19 @@ jobs:
         run: |
           if (-not (Test-Path "Output")) { New-Item -ItemType Directory -Path "Output" }
           $iscc = ""
-          foreach ($path in @(
-              "${{ env.ProgramFiles(x86) }}\Inno Setup 6\ISCC.exe",
-              "${{ env.ProgramFiles }}\Inno Setup 6\ISCC.exe",
+          $possiblePaths = @(
               "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
               "C:\Program Files\Inno Setup 6\ISCC.exe"
-          )) {
-              if ($path -and (Test-Path $path)) {
+          )
+          foreach ($path in $possiblePaths) {
+              if (Test-Path $path) {
                   $iscc = $path
                   break
               }
           }
           if (-not $iscc) {
-              $found = Get-Command iscc.exe -ErrorAction SilentlyContinue
-              if ($found) { $iscc = $found.Source }
+              $found = where.exe iscc 2>$null
+              if ($found) { $iscc = $found }
           }
           if (-not $iscc) {
               Write-Error "Inno Setup compiler (ISCC.exe) not found!"
