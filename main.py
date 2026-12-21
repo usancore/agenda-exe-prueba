@@ -11,7 +11,10 @@ from PIL import Image, ImageTk
 ctk.set_appearance_mode("Dark")
 ctk.set_default_color_theme("dark-blue")
 
-DATA_FILE = "agenda_datos.json"
+if getattr(sys, 'frozen', False):
+    DATA_FILE = os.path.join(os.path.dirname(sys.executable), "agenda_datos.json")
+else:
+    DATA_FILE = "agenda_datos.json"
 
 def resource_path(relative_path):
     try:
@@ -35,16 +38,24 @@ class FocusRabbitApp(ctk.CTk):
         self.current_task_index = None
         self.selected_priority = 1
         self.led_buttons = []
+        self.marquee_text = "Modo Compacto - FocusRabbit"
+        self.marquee_offset = 0
+        self.marquee_job = None
 
         self.load_data()
         self.init_ui()
+        self.countdown()
 
     def init_ui(self):
+        if self.marquee_job:
+            self.after_cancel(self.marquee_job)
+            self.marquee_job = None
+
         for widget in self.winfo_children():
             widget.destroy()
 
         if self.is_compact:
-            self.geometry("460x44")
+            self.geometry("480x46")
             self.attributes("-topmost", True)
             self.build_compact_ui()
         else:
@@ -91,6 +102,7 @@ class FocusRabbitApp(ctk.CTk):
 
         self.timer_display = ctk.CTkLabel(timer_frame, text="00:00:00", font=("Segoe UI", 42, "bold"), text_color="#FFFFFF")
         self.timer_display.pack(pady=10)
+        self.update_timer_display()
 
         btn_container = ctk.CTkFrame(timer_frame, fg_color="transparent")
         btn_container.pack(pady=5)
@@ -150,15 +162,38 @@ class FocusRabbitApp(ctk.CTk):
         main_frame.bind("<B1-Motion>", self.do_move)
 
         btn_close = ctk.CTkButton(main_frame, text="✕", width=26, height=26, fg_color="transparent", hover_color="#FF3B30", command=self.destroy)
-        btn_close.pack(side="right", padx=5, pady=8)
+        btn_close.pack(side="right", padx=5, pady=10)
 
         btn_expand = ctk.CTkButton(main_frame, text="🗖", width=26, height=26, fg_color="transparent", hover_color="#202A40", command=self.toggle_compact)
-        btn_expand.pack(side="right", padx=2, pady=8)
+        btn_expand.pack(side="right", padx=2, pady=10)
 
-        self.compact_ticker = ctk.CTkLabel(main_frame, text="Modo Compacto - FocusRabbit", font=("Segoe UI", 12, "bold"), text_color="#00E5FF")
-        self.compact_ticker.pack(side="left", padx=10, pady=8)
+        self.compact_timer_lbl = ctk.CTkLabel(main_frame, text=self.format_time(self.time_left), font=("Segoe UI", 13, "bold"), text_color="#FFFFFF")
+        self.compact_timer_lbl.pack(side="right", padx=10, pady=10)
+
+        self.compact_ticker = ctk.CTkLabel(main_frame, text="", font=("Segoe UI", 11, "bold"), text_color="#00E5FF", anchor="w")
+        self.compact_ticker.pack(side="left", fill="x", expand=True, padx=10, pady=10)
         self.compact_ticker.bind("<Button-1>", self.start_move)
         self.compact_ticker.bind("<B1-Motion>", self.do_move)
+
+        if self.current_task_index is not None and 0 <= self.current_task_index < len(self.tasks):
+            t = self.tasks[self.current_task_index]
+            p_map = {1: "[Hacer Ya]", 2: "[Planificar]", 3: "[Delegar]", 4: "[Eliminar]"}
+            self.marquee_text = f"{p_map.get(t['priority'], '')} {t['title']} - {t['desc']}   ***   "
+        else:
+            self.marquee_text = "Modo Compacto - FocusRabbit - Selecciona una tarea   ***   "
+
+        self.marquee_offset = 0
+        self.animar_cinta()
+
+    def animar_cinta(self):
+        if self.is_compact:
+            display_len = 35
+            full_str = self.marquee_text * 3
+            start_idx = self.marquee_offset % len(self.marquee_text)
+            chunk = full_str[start_idx:start_idx + display_len]
+            self.compact_ticker.configure(text=chunk)
+            self.marquee_offset += 1
+            self.marquee_job = self.after(100, self.animar_cinta)
 
     def start_move(self, event):
         self.x = event.x
@@ -240,7 +275,11 @@ class FocusRabbitApp(ctk.CTk):
         task = self.tasks[idx]
         self.time_left = task["seconds"]
         self.update_timer_display()
-        self.ticker_label.configure(text=f"Activa: {task['title']} - {self.format_time(self.time_left)}")
+        if not self.is_compact:
+            self.ticker_label.configure(text=f"Activa: {task['title']} - {self.format_time(self.time_left)}")
+        else:
+            p_map = {1: "[Hacer Ya]", 2: "[Planificar]", 3: "[Delegar]", 4: "[Eliminar]"}
+            self.marquee_text = f"{p_map.get(task['priority'], '')} {task['title']} - {task['desc']}   ***   "
 
     def delete_task(self, idx):
         del self.tasks[idx]
@@ -248,7 +287,10 @@ class FocusRabbitApp(ctk.CTk):
             self.current_task_index = None
             self.time_left = 0
             self.update_timer_display()
-            self.ticker_label.configure(text="No hay tarea activa seleccionada.")
+            if not self.is_compact:
+                self.ticker_label.configure(text="No hay tarea activa seleccionada.")
+            else:
+                self.marquee_text = "Modo Compacto - FocusRabbit - Selecciona una tarea   ***   "
         elif self.current_task_index is not None and self.current_task_index > idx:
             self.current_task_index -= 1
         self.save_data()
@@ -257,7 +299,6 @@ class FocusRabbitApp(ctk.CTk):
     def start_timer(self):
         if not self.running and self.time_left > 0:
             self.running = True
-            self.countdown()
 
     def pause_timer(self):
         self.running = False
@@ -276,8 +317,8 @@ class FocusRabbitApp(ctk.CTk):
             self.update_timer_display()
             if self.current_task_index is not None:
                 task = self.tasks[self.current_task_index]
-                self.ticker_label.configure(text=f"Activa: {task['title']} - {self.format_time(self.time_left)}")
-            self.after(1000, self.countdown)
+                if not self.is_compact:
+                    self.ticker_label.configure(text=f"Activa: {task['title']} - {self.format_time(self.time_left)}")
         elif self.running and self.time_left == 0:
             self.running = False
             winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
@@ -285,9 +326,14 @@ class FocusRabbitApp(ctk.CTk):
                 self.tasks[self.current_task_index]["completed"] = True
                 self.save_data()
                 self.refresh_tasks_ui()
+        self.after(1000, self.countdown)
 
     def update_timer_display(self):
-        self.timer_display.configure(text=self.format_time(self.time_left))
+        t_str = self.format_time(self.time_left)
+        if hasattr(self, 'timer_display') and self.timer_display.winfo_exists():
+            self.timer_display.configure(text=t_str)
+        if hasattr(self, 'compact_timer_lbl') and self.compact_timer_lbl.winfo_exists():
+            self.compact_timer_lbl.configure(text=t_str)
 
     def format_time(self, total_seconds):
         m, s = divmod(total_seconds, 60)
@@ -303,8 +349,11 @@ class FocusRabbitApp(ctk.CTk):
                 self.tasks = []
 
     def save_data(self):
-        with open(DATA_FILE, "w", encoding="utf-8") as f:
-            json.dump(self.tasks, f, ensure_ascii=False, indent=4)
+        try:
+            with open(DATA_FILE, "w", encoding="utf-8") as f:
+                json.dump(self.tasks, f, ensure_ascii=False, indent=4)
+        except Exception:
+            pass
 
 if __name__ == "__main__":
     app = FocusRabbitApp()
