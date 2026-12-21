@@ -20,11 +20,11 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "dist\main\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist\FocusRabbit.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\FocusRabbit"; Filename: "{app}\main.exe"; IconFilename: "{app}\icono.ico"
-Name: "{autodesktop}\FocusRabbit"; Filename: "{app}\main.exe"; IconFilename: "{app}\icono.ico"; Tasks: desktopicon
+Name: "{group}\FocusRabbit"; Filename: "{app}\FocusRabbit.exe"; IconFilename: "{app}\FocusRabbit.exe"
+Name: "{autodesktop}\FocusRabbit"; Filename: "{app}\FocusRabbit.exe"; IconFilename: "{app}\FocusRabbit.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\main.exe"; Description: "{cm:LaunchProgram,FocusRabbit}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\FocusRabbit.exe"; Description: "{cm:LaunchProgram,FocusRabbit}"; Flags: nowait postinstall skipifsilent
