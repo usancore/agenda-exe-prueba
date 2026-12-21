@@ -62,8 +62,12 @@ jobs:
               }
           }
           if (-not $iscc) {
-              $found = where.exe iscc 2>$null
-              if ($found) { $iscc = $found }
+              try {
+                  $found = @(where.exe iscc 2>$null)
+                  if ($found.Count -gt 0 -and (Test-Path $found[0])) {
+                      $iscc = $found[0]
+                  }
+              } catch {}
           }
           if (-not $iscc) {
               Write-Error "Inno Setup compiler (ISCC.exe) not found!"
