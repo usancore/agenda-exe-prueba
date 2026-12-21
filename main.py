@@ -185,6 +185,8 @@ class FocusRabbitApp(ctk.CTk):
     def build_compact_ui(self):
         main_frame = ctk.CTkFrame(self, fg_color="#0B101B", corner_radius=0, border_width=1, border_color="#00F0FF")
         main_frame.pack(fill="both", expand=True)
+        
+        # Vincular arrastre en el panel contenedor compacto
         main_frame.bind("<Button-1>", self.start_move)
         main_frame.bind("<B1-Motion>", self.do_move)
 
@@ -194,8 +196,11 @@ class FocusRabbitApp(ctk.CTk):
         btn_expand = ctk.CTkButton(main_frame, text="🗖", width=26, height=26, fg_color="transparent", hover_color="#202A40", command=self.toggle_compact)
         btn_expand.pack(side="right", padx=2, pady=8)
 
-        self.compact_timer_lbl = ctk.CTkLabel(main_frame, text=self.format_time(self.time_left), font=("Segoe UI", 12, "bold"), text_color="#FFFFFF")
+        # Reloj compacto con cursor 'fleur' y eventos de arrastre
+        self.compact_timer_lbl = ctk.CTkLabel(main_frame, text=self.format_time(self.time_left), font=("Segoe UI", 12, "bold"), text_color="#FFFFFF", cursor="fleur")
         self.compact_timer_lbl.pack(side="right", padx=10, pady=8)
+        self.compact_timer_lbl.bind("<Button-1>", self.start_move)
+        self.compact_timer_lbl.bind("<B1-Motion>", self.do_move)
 
         # Botón ↔ de pergamino animado
         resize_left = ctk.CTkLabel(main_frame, text="↔", font=("Segoe UI", 11, "bold"), text_color="#00F0FF", cursor="hand2")
@@ -203,7 +208,7 @@ class FocusRabbitApp(ctk.CTk):
         resize_left.bind("<Button-1>", self.toggle_pergamino)
 
         # Canvas para cinta noticiera adaptable
-        self.canvas_ticker = tk.Canvas(main_frame, bg="#0B101B", highlightthickness=0, height=30)
+        self.canvas_ticker = tk.Canvas(main_frame, bg="#0B101B", highlightthickness=0, height=30, cursor="fleur")
         if not self.barra_enrollada:
             self.canvas_ticker.pack(side="left", fill="both", expand=True, padx=5, pady=6)
         self.canvas_ticker.bind("<Button-1>", self.start_move)
