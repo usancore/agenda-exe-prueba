@@ -71,7 +71,7 @@ jobs:
               Write-Error "Inno Setup compiler (ISCC.exe) not found!"
               exit 1
           }
-          Write-Using "Using ISCC: $iscc"
+          Write-Host "Using ISCC: $iscc"
           & $iscc instalador.iss
 
       - name: Upload Artifacts
