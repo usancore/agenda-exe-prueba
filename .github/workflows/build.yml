@@ -41,7 +41,7 @@ jobs:
 
       - name: Build Executable with PyInstaller
         run: |
-          pyinstaller --noconfirm --onedir --windowed --icon="icono.ico" --add-data "icono.png;." main.py
+          pyinstaller --noconfirm --onedir --windowed --icon="icono.ico" --add-data "icono.png;.%" main.py
 
       - name: Download and Install Inno Setup
         run: |
