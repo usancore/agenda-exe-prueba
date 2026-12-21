@@ -43,14 +43,14 @@ jobs:
         run: |
           pyinstaller --noconfirm --onedir --windowed --icon="icono.ico" --add-data "icono.png;." main.py
 
-      - name: Download Inno Setup
+      - name: Download and Install Inno Setup
         run: |
           Invoke-WebRequest -Uri "https://jrsoftware.org/download.php/is.exe" -OutFile "issetup.exe"
           Start-Process -FilePath "issetup.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait
 
       - name: Compile Installer with Inno Setup
         run: |
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" instalador.iss
+          & "${{ env.ProgramFiles(x86) }}\Inno Setup 6\ISCC.exe" instalador.iss
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
