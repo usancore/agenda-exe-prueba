@@ -41,7 +41,8 @@ jobs:
 
       - name: Build Executable with PyInstaller
         run: |
-          pyinstaller --noconfirm --onedir --windowed --icon="icono.ico" --add-data "icono.png;.%" main.py
+          python -c "import customtkinter; import os; ctk_path = os.path.dirname(customtkinter.__file__); print('CTK PATH:', ctk_path)"
+          pyinstaller --noconfirm --onedir --windowed --icon="icono.ico" --add-data "icono.png;.%" --collect-all customtkinter main.py
 
       - name: Install Inno Setup via Chocolatey
         run: |
