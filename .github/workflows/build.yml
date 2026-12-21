@@ -51,10 +51,12 @@ jobs:
           $iscc = ""
           $possiblePaths = @(
               "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
-              "C:\Program Files\Inno Setup 6\ISCC.exe"
+              "C:\Program Files\Inno Setup 6\ISCC.exe",
+              "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe",
+              "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
           )
           foreach ($path in $possiblePaths) {
-              if (Test-Path $path) {
+              if ($path -and (Test-Path $path)) {
                   $iscc = $path
                   break
               }
