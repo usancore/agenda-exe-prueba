@@ -87,7 +87,8 @@ jobs:
       - name: Release to GitHub
         uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/v')
-        files: |
-          Output/*.exe
+        with:
+          files: |
+            Output/*.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
