@@ -42,6 +42,12 @@ class FocusRabbitApp(ctk.CTk):
         self.marquee_offset = 0
         self.marquee_job = None
 
+        # Variables para redimensionamiento y movimiento
+        self.mouse_x = 0
+        self.mouse_y = 0
+        self.resizing = False
+        self.resize_mode = None
+
         self.load_data()
         self.init_ui()
         self.countdown()
@@ -55,7 +61,7 @@ class FocusRabbitApp(ctk.CTk):
             widget.destroy()
 
         if self.is_compact:
-            self.geometry("480x46")
+            self.geometry("480x44")
             self.attributes("-topmost", True)
             self.build_compact_ui()
         else:
@@ -74,12 +80,15 @@ class FocusRabbitApp(ctk.CTk):
 
         icon_path = resource_path("icono.png")
         if os.path.exists(icon_path):
-            pil_img = Image.open(icon_path).resize((24, 24))
-            self.icon_img = ImageTk.PhotoImage(pil_img)
-            lbl_icon = ctk.CTkLabel(header, image=self.icon_img, text="")
-            lbl_icon.pack(side="left", padx=10)
-            lbl_icon.bind("<Button-1>", self.start_move)
-            lbl_icon.bind("<B1-Motion>", self.do_move)
+            try:
+                pil_img = Image.open(icon_path).resize((24, 24))
+                self.icon_img = ImageTk.PhotoImage(pil_img)
+                lbl_icon = ctk.CTkLabel(header, image=self.icon_img, text="")
+                lbl_icon.pack(side="left", padx=10)
+                lbl_icon.bind("<Button-1>", self.start_move)
+                lbl_icon.bind("<B1-Motion>", self.do_move)
+            except Exception:
+                pass
 
         title_lbl = ctk.CTkLabel(header, text="FocusRabbit - Teite Studio", font=("Segoe UI", 13, "bold"), text_color="#00F0FF")
         title_lbl.pack(side="left", padx=5)
@@ -117,17 +126,17 @@ class FocusRabbitApp(ctk.CTk):
         row1 = ctk.CTkFrame(form_frame, fg_color="transparent")
         row1.pack(fill="x", padx=10, pady=5)
         self.entry_title = ctk.CTkEntry(row1, placeholder_text="Título de la tarea...", font=("Segoe UI", 12), width=320)
-        self.entry_title.pack(side="left", padx=2)
+        self.entry_title.pack(side="left", padx=2, expand=True, fill="x")
         
-        self.entry_hours = ctk.CTkEntry(row1, placeholder_text="HH", font=("Segoe UI", 12), width=50)
+        self.entry_hours = ctk.CTkEntry(row1, placeholder_text="HH", font=("Segoe UI", 12), width=45)
         self.entry_hours.pack(side="left", padx=2)
-        self.entry_mins = ctk.CTkEntry(row1, placeholder_text="MM", font=("Segoe UI", 12), width=50)
+        self.entry_mins = ctk.CTkEntry(row1, placeholder_text="MM", font=("Segoe UI", 12), width=45)
         self.entry_mins.pack(side="left", padx=2)
 
         row2 = ctk.CTkFrame(form_frame, fg_color="transparent")
         row2.pack(fill="x", padx=10, pady=5)
-        self.entry_desc = ctk.CTkEntry(row2, placeholder_text="Notas o descripción opcional...", font=("Segoe UI", 12), width=320)
-        self.entry_desc.pack(side="left", padx=2)
+        self.entry_desc = ctk.CTkEntry(row2, placeholder_text="Notas o descripción opcional...", font=("Segoe UI", 12))
+        self.entry_desc.pack(side="left", padx=2, fill="x", expand=True)
 
         self.eisen_desc_lbl = ctk.CTkLabel(form_frame, text="Hacer ya (Urgente e Importante)", font=("Segoe UI", 10), text_color="#FF3B30")
         self.eisen_desc_lbl.pack(pady=2)
@@ -135,10 +144,10 @@ class FocusRabbitApp(ctk.CTk):
         leds_container = ctk.CTkFrame(form_frame, fg_color="transparent")
         leds_container.pack(pady=2)
 
-        colors = [("#FF3B30", "Hacer ya (Urgente e Importante)"), 
-                  ("#00E5FF", "Planificar (Importante, no urgente)"), 
-                  ("#FF9500", "Delegar / Acortar (Urgente, no importante)"), 
-                  ("#8E8E93", "Eliminar / Opcional (Ni urgente ni importante)")]
+        colors = [("#FF3B30", "Hacer ya"), 
+                  ("#00E5FF", "Planificar"), 
+                  ("#FF9500", "Delegar"), 
+                  ("#8E8E93", "Eliminar")]
         
         for i, (col, desc) in enumerate(colors, start=1):
             btn_led = ctk.CTkButton(leds_container, text="", width=20, height=20, corner_radius=10, fg_color=col, hover_color=col, command=lambda p=i: self.set_priority(p))
@@ -152,8 +161,17 @@ class FocusRabbitApp(ctk.CTk):
 
         self.refresh_tasks_ui()
 
-        footer = ctk.CTkLabel(main_frame, text="Creado por Teite Studio Interactive", font=("Segoe UI", 10), text_color="#8E8E93")
-        footer.pack(side="bottom", pady=5)
+        footer_frame = ctk.CTkFrame(main_frame, fg_color="transparent")
+        footer_frame.pack(side="bottom", fill="x", padx=15, pady=4)
+        
+        footer = ctk.CTkLabel(footer_frame, text="Creado por Teite Studio Interactive", font=("Segoe UI", 10), text_color="#8E8E93")
+        footer.pack(side="left")
+
+        # Agarradera de redimensionamiento (esquina inferior derecha)
+        resize_grip = ctk.CTkLabel(footer_frame, text="↘", font=("Segoe UI", 12, "bold"), text_color="#00F0FF", cursor="size_nw_se")
+        resize_grip.pack(side="right")
+        resize_grip.bind("<Button-1>", lambda e: self.start_resize(e, "full"))
+        resize_grip.bind("<B1-Motion>", lambda e: self.do_resize(e, "full"))
 
     def build_compact_ui(self):
         main_frame = ctk.CTkFrame(self, fg_color="#0B101B", corner_radius=0, border_width=1, border_color="#00F0FF")
@@ -162,16 +180,22 @@ class FocusRabbitApp(ctk.CTk):
         main_frame.bind("<B1-Motion>", self.do_move)
 
         btn_close = ctk.CTkButton(main_frame, text="✕", width=26, height=26, fg_color="transparent", hover_color="#FF3B30", command=self.destroy)
-        btn_close.pack(side="right", padx=5, pady=10)
+        btn_close.pack(side="right", padx=5, pady=8)
 
         btn_expand = ctk.CTkButton(main_frame, text="🗖", width=26, height=26, fg_color="transparent", hover_color="#202A40", command=self.toggle_compact)
-        btn_expand.pack(side="right", padx=2, pady=10)
+        btn_expand.pack(side="right", padx=2, pady=8)
 
-        self.compact_timer_lbl = ctk.CTkLabel(main_frame, text=self.format_time(self.time_left), font=("Segoe UI", 13, "bold"), text_color="#FFFFFF")
-        self.compact_timer_lbl.pack(side="right", padx=10, pady=10)
+        self.compact_timer_lbl = ctk.CTkLabel(main_frame, text=self.format_time(self.time_left), font=("Segoe UI", 12, "bold"), text_color="#FFFFFF")
+        self.compact_timer_lbl.pack(side="right", padx=10, pady=8)
+
+        # Agarradera izquierda para redimensionar ancho en modo compacto
+        resize_left = ctk.CTkLabel(main_frame, text="◀▶", font=("Segoe UI", 9, "bold"), text_color="#00F0FF", cursor="size_we")
+        resize_left.pack(side="left", padx=(5, 2))
+        resize_left.bind("<Button-1>", lambda e: self.start_resize(e, "compact"))
+        resize_left.bind("<B1-Motion>", lambda e: self.do_resize(e, "compact"))
 
         self.compact_ticker = ctk.CTkLabel(main_frame, text="", font=("Segoe UI", 11, "bold"), text_color="#00E5FF", anchor="w")
-        self.compact_ticker.pack(side="left", fill="x", expand=True, padx=10, pady=10)
+        self.compact_ticker.pack(side="left", fill="x", expand=True, padx=5, pady=8)
         self.compact_ticker.bind("<Button-1>", self.start_move)
         self.compact_ticker.bind("<B1-Motion>", self.do_move)
 
@@ -187,13 +211,17 @@ class FocusRabbitApp(ctk.CTk):
 
     def animar_cinta(self):
         if self.is_compact:
-            display_len = 35
-            full_str = self.marquee_text * 3
+            # Cálculo dinámico basado en el ancho actual de la ventana
+            win_width = self.winfo_width()
+            char_width = 8 # aprox píxeles por carácter
+            display_len = max(15, (win_width - 180) // char_width)
+            
+            full_str = self.marquee_text * 5
             start_idx = self.marquee_offset % len(self.marquee_text)
             chunk = full_str[start_idx:start_idx + display_len]
             self.compact_ticker.configure(text=chunk)
             self.marquee_offset += 1
-            self.marquee_job = self.after(100, self.animar_cinta)
+            self.marquee_job = self.after(120, self.animar_cinta)
 
     def start_move(self, event):
         self.x = event.x
@@ -203,6 +231,29 @@ class FocusRabbitApp(ctk.CTk):
         dx = event.x - self.x
         dy = event.y - self.y
         self.geometry(f"+{self.winfo_x() + dx}+{self.winfo_y() + dy}")
+
+    def start_resize(self, event, mode):
+        self.resize_mode = mode
+        self.resize_start_x = event.x_root
+        self.resize_start_y = event.y_root
+        self.start_w = self.winfo_width()
+        self.start_h = self.winfo_height()
+
+    def do_resize(self, event):
+        pass # Manejado abajo por modo
+
+    def do_resize(self, event, mode):
+        dx = event.x_root - self.resize_start_x
+        dy = event.y_root - self.resize_start_y
+        if mode == "full":
+            new_w = max(420, self.start_w + dx)
+            new_h = max(520, self.start_h + dy)
+            self.geometry(f"{new_w}x{new_h}")
+        elif mode == "compact":
+            # Redimensionamiento horizontal desde la izquierda
+            new_w = max(260, self.start_w - dx)
+            new_x = self.winfo_x() + (self.start_w - new_w)
+            self.geometry(f"{new_w}x44+{new_x}+{self.winfo_y()}")
 
     def toggle_compact(self):
         self.is_compact = not self.is_compact
@@ -256,19 +307,30 @@ class FocusRabbitApp(ctk.CTk):
             widget.destroy()
 
         for idx, task in enumerate(self.tasks):
-            card = ctk.CTkFrame(self.tasks_container, fg_color="#151D30", corner_radius=8)
-            card.pack(fill="x", pady=4, padx=5)
+            card = ctk.CTkFrame(self.tasks_container, fg_color="#151D30", corner_radius=8, height=56)
+            card.pack(fill="x", pady=4, padx=4)
+            card.pack_propagate(False)
 
             colors = {1: "#FF3B30", 2: "#00E5FF", 3: "#FF9500", 4: "#8E8E93"}
             indicator = ctk.CTkFrame(card, fg_color=colors[task["priority"]], width=8, corner_radius=4)
             indicator.pack(side="left", fill="y", padx=(0, 8))
 
-            status_txt = "✔ " if task["completed"] else ""
-            lbl = ctk.CTkLabel(card, text=f"{status_txt}{task['title']} ({self.format_time(task['seconds'])})", font=("Segoe UI", 11, "bold"), text_color="#FFFFFF")
-            lbl.pack(side="left", padx=5, pady=6)
+            info_frame = ctk.CTkFrame(card, fg_color="transparent")
+            info_frame.pack(side="left", fill="both", expand=True, padx=2, pady=4)
 
-            ctk.CTkButton(card, text="▶", width=30, height=24, fg_color="#00F0FF", text_color="#0B101B", command=lambda i=idx: self.select_task(i)).pack(side="right", padx=5)
-            ctk.CTkButton(card, text="🗑", width=30, height=24, fg_color="#FF3B30", text_color="#FFFFFF", command=lambda i=idx: self.delete_task(i)).pack(side="right", padx=2)
+            status_txt = "✔ " if task["completed"] else ""
+            lbl_title = ctk.CTkLabel(info_frame, text=f"{status_txt}{task['title']} ({self.format_time(task['seconds'])})", font=("Segoe UI", 11, "bold"), text_color="#FFFFFF", anchor="w")
+            lbl_title.pack(fill="x", anchor="w")
+
+            desc_text = task["desc"] if task["desc"] else "Sin notas adicionales"
+            lbl_desc = ctk.CTkLabel(info_frame, text=desc_text, font=("Segoe UI", 9), text_color="#8E8E93", anchor="w")
+            lbl_desc.pack(fill="x", anchor="w")
+
+            btn_del = ctk.CTkButton(card, text="🗑", width=30, height=26, fg_color="transparent", hover_color="#FF3B30", text_color="#FFFFFF", command=lambda i=idx: self.delete_task(i))
+            btn_del.pack(side="right", padx=2)
+
+            btn_play = ctk.CTkButton(card, text="▶", width=30, height=26, fg_color="#00F0FF", text_color="#0B101B", font=("Segoe UI", 11, "bold"), command=lambda i=idx: self.select_task(i))
+            btn_play.pack(side="right", padx=2)
 
     def select_task(self, idx):
         self.current_task_index = idx
@@ -321,7 +383,10 @@ class FocusRabbitApp(ctk.CTk):
                     self.ticker_label.configure(text=f"Activa: {task['title']} - {self.format_time(self.time_left)}")
         elif self.running and self.time_left == 0:
             self.running = False
-            winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
+            try:
+                winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
+            except Exception:
+                pass
             if self.current_task_index is not None:
                 self.tasks[self.current_task_index]["completed"] = True
                 self.save_data()
